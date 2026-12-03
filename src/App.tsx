@@ -9,7 +9,8 @@ import {
   requestAnalysis,
   resolveEvaluationState,
   routeFor,
-  validateTargetUrl
+  validateTargetUrl,
+  warmUpApi
 } from "./evaluation.mjs";
 
 import { BrandMark, Icon } from "./components/icons.tsx";
@@ -20,6 +21,10 @@ import {
 import { ManualInspection } from "./components/ManualInspection.tsx";
 import { Welcome, shouldShowWelcomeOnOpen } from "./components/Welcome.tsx";
 import { ThemeToggle } from "./components/ThemeToggle.tsx";
+import {
+  AnalysisProgress,
+  type ServerStatus
+} from "./components/AnalysisProgress.tsx";
 import type { Finding, RecordItem } from "./types.ts";
 
 export type { Finding, RecordItem } from "./types.ts";
@@ -59,6 +64,9 @@ export function App() {
   );
   const [progress, setProgress] = useState(0);
   const [elapsed, setElapsed] = useState(0);
+  const [serverStatus, setServerStatus] = useState<ServerStatus>(
+    API_BASE_URL ? "waking" : "idle"
+  );
 
   const heading = useRef<HTMLHeadingElement>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -180,6 +188,22 @@ export function App() {
     };
   }, []);
 
+  // Acorda a API assim que o app abre: o servidor gratuito dorme sem uso e a
+  // primeira análise ficaria até 1 minuto parada esperando por ele.
+  useEffect(() => {
+    if (!API_BASE_URL) return;
+    const controller = new AbortController();
+    warmUpApi(API_BASE_URL, globalThis.fetch, {
+      signal: controller.signal
+    }).then((ready) => {
+      if (controller.signal.aborted) return;
+      setServerStatus((status) =>
+        status === "ready" ? status : ready ? "ready" : "offline"
+      );
+    });
+    return () => controller.abort();
+  }, []);
+
   // Relógio da análise real: mostra que o trabalho continua em portais lentos.
   useEffect(() => {
     if (page !== "loading" || !API_BASE_URL) return;
@@ -191,6 +215,18 @@ export function App() {
     );
     return () => clearInterval(tick);
   }, [page]);
+
+  // O aviso sai deslizando em vez de sumir de uma vez.
+  const [toast, setToast] = useState({ text: "", leaving: false });
+  useEffect(() => {
+    if (notice) {
+      setToast({ text: notice, leaving: false });
+      return;
+    }
+    setToast((t) => (t.text ? { ...t, leaving: true } : t));
+    const done = setTimeout(() => setToast({ text: "", leaving: false }), 200);
+    return () => clearTimeout(done);
+  }, [notice]);
 
   useEffect(() => {
     if (!notice || isErrorNotice(notice)) return;
@@ -273,6 +309,7 @@ export function App() {
         { signal: controller.signal }
       );
       setProgress(3);
+      setServerStatus("ready");
       const completed: RecordItem = {
         ...item,
         url: payload.url || item.url,
@@ -634,9 +671,11 @@ export function App() {
                   ],
                   [
                     "Acompanhe cada etapa",
-                    API_BASE_URL
-                      ? "O servidor poderá levar alguns segundos para abrir e verificar a página."
-                      : "Nesta demonstração, o processamento leva poucos segundos."
+                    !API_BASE_URL
+                      ? "Nesta demonstração, o processamento leva poucos segundos."
+                      : serverStatus === "ready"
+                        ? "Servidor de análise pronto: a verificação começa na hora e leva alguns segundos."
+                        : "O servidor de análise está sendo acordado. A primeira avaliação pode levar até 1 minuto a mais."
                   ]
                 ].map(([title, desc], i) => (
                   <div className="tip" key={title}>
@@ -656,58 +695,14 @@ export function App() {
 
           {page === "loading" && (
             <section aria-busy="true" aria-label="Processamento da avaliação">
-              <p className="lead">
-                {API_BASE_URL ? "Avaliando" : "Preparando demonstração para"}{" "}
-                {active?.url}
-              </p>
-              {API_BASE_URL ? (
-                <div
-                  className="progress-indeterminate"
-                  role="progressbar"
-                  aria-label="Análise em andamento"
-                >
-                  <span />
-                </div>
-              ) : (
-                <progress
-                  value={progress}
-                  max="3"
-                  aria-label="Etapas concluídas"
-                />
-              )}
-              <p role="status" aria-live="polite">
-                {API_BASE_URL
-                  ? "Validando o destino, abrindo a página e executando o axe-core…"
-                  : [
-                      "Validando formato…",
-                      "Simulando carregamento…",
-                      "Preparando achados…",
-                      "Concluído"
-                    ][progress]}
-              </p>
-              {API_BASE_URL && (
-                <p className="elapsed">
-                  <strong>
-                    {elapsed} s
-                  </strong>{" "}
-                  decorridos.{" "}
-                  {elapsed < 20
-                    ? "Páginas simples levam alguns segundos."
-                    : "Portais grandes podem levar até 1 minuto e meio — a análise continua."}
-                </p>
-              )}
-              <p>
-                {API_BASE_URL
-                  ? "A página é processada somente para produzir esta avaliação."
-                  : "Nenhuma varredura real está em execução."}
-              </p>
-              <button
-                type="button"
-                className="secondary"
-                onClick={cancelAnalysis}
-              >
-                Cancelar análise
-              </button>
+              <AnalysisProgress
+                live={!!API_BASE_URL}
+                url={active?.url}
+                serverStatus={serverStatus}
+                elapsed={elapsed}
+                progress={progress}
+                onCancel={cancelAnalysis}
+              />
             </section>
           )}
 
@@ -1313,12 +1308,17 @@ export function App() {
         </main>
       </div>
       <div className="toast-region" role="status" aria-live="polite">
-        {notice && (
+        {toast.text && (
           <div
-            className={"toast" + (isErrorNotice(notice) ? " toast-error" : "")}
+            className={
+              "toast" +
+              (isErrorNotice(toast.text) ? " toast-error" : "") +
+              (toast.leaving ? " is-leaving" : "")
+            }
+            aria-hidden={toast.leaving || undefined}
           >
-            <Icon name={isErrorNotice(notice) ? "info" : "check"} size={18} />
-            <span>{notice}</span>
+            <Icon name={isErrorNotice(toast.text) ? "info" : "check"} size={18} />
+            <span>{toast.text}</span>
             <button
               type="button"
               className="toast-close"

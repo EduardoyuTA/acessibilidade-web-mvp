@@ -291,6 +291,40 @@ export function persistRecords(records, storage = globalThis.localStorage) {
   }
 }
 
+/**
+ * Acorda a API antes da primeira análise. No plano gratuito do Render o
+ * servidor dorme sem uso e leva até ~1 minuto para voltar; chamar /health
+ * assim que o app abre faz esse tempo passar enquanto a pessoa lê a tela.
+ * Resolve true quando o servidor respondeu, false se não respondeu a tempo.
+ */
+export async function warmUpApi(
+  apiBaseUrl,
+  fetchImpl = globalThis.fetch,
+  { signal, attempts = 6, retryDelayMs = 5000, wait } = {}
+) {
+  const cleanBase = String(apiBaseUrl || "").replace(/\/$/, "");
+  if (!cleanBase || typeof fetchImpl !== "function") return false;
+  const pause =
+    wait || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    if (signal?.aborted) return false;
+    try {
+      const response = await fetchImpl(`${cleanBase}/health`, {
+        method: "GET",
+        cache: "no-store",
+        signal
+      });
+      if (response.ok) return true;
+    } catch {
+      if (signal?.aborted) return false;
+      // Sem resposta ainda (servidor acordando ou rede instável): tenta de novo.
+    }
+    if (attempt < attempts) await pause(retryDelayMs);
+  }
+  return false;
+}
+
 export async function requestAnalysis(
   apiBaseUrl,
   targetUrl,

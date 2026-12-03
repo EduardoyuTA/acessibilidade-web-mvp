@@ -38,7 +38,24 @@ export function ThemeToggle() {
     const next = !dark;
     setDark(next);
     const theme = next ? "dark" : "light";
-    document.documentElement.setAttribute("data-theme", theme);
+    const apply = () =>
+      document.documentElement.setAttribute("data-theme", theme);
+    // Transição cruzada de toda a página, em vez de cada parte trocar de cor
+    // num ritmo diferente. Sem suporte ou com "reduzir movimento": troca direta.
+    const doc = document as Document & {
+      startViewTransition?: (update: () => void) => unknown;
+    };
+    const reduce =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    if (doc.startViewTransition && !reduce) {
+      try {
+        doc.startViewTransition(apply);
+      } catch {
+        apply();
+      }
+    } else {
+      apply();
+    }
     try {
       window.localStorage.setItem(THEME_KEY, theme);
     } catch {
