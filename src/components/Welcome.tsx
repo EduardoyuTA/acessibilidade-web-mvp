@@ -90,8 +90,21 @@ const PINS = [
 function ScanDemo() {
   const [selected, setSelected] = useState(0);
   const [playing, setPlaying] = useState(() => !prefersReducedMotion());
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const interacted = useRef(false);
+  // A inclinação muda a cada movimento do mouse: grava direto no estilo, uma
+  // vez por quadro, sem renderizar o componente de novo (evita travadas).
+  const stage = useRef<HTMLDivElement>(null);
+  const tiltFrame = useRef(0);
+
+  useEffect(() => () => cancelAnimationFrame(tiltFrame.current), []);
+
+  function setTilt(x: number, y: number) {
+    cancelAnimationFrame(tiltFrame.current);
+    tiltFrame.current = requestAnimationFrame(() => {
+      stage.current?.style.setProperty("--rx", `${x.toFixed(2)}deg`);
+      stage.current?.style.setProperty("--ry", `${y.toFixed(2)}deg`);
+    });
+  }
 
   // Percorre os marcadores sozinho até a pessoa interagir ou pausar.
   useEffect(() => {
@@ -112,7 +125,7 @@ function ScanDemo() {
     const box = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - box.left) / box.width - 0.5;
     const y = (e.clientY - box.top) / box.height - 0.5;
-    setTilt({ x: -y * 5, y: x * 6 });
+    setTilt(-y * 5, x * 6);
   }
 
   const pin = PINS[selected];
@@ -121,9 +134,9 @@ function ScanDemo() {
     <div className={"scan-demo" + (playing ? "" : " is-paused")}>
       <div
         className="scan-stage"
+        ref={stage}
         onPointerMove={onPointerMove}
-        onPointerLeave={() => setTilt({ x: 0, y: 0 })}
-        style={{ "--rx": `${tilt.x}deg`, "--ry": `${tilt.y}deg` } as React.CSSProperties}
+        onPointerLeave={() => setTilt(0, 0)}
       >
         <div className="mock-browser">
           <div className="mock-chrome" aria-hidden="true">
@@ -204,7 +217,10 @@ function ScanDemo() {
         type="button"
         className="demo-toggle"
         aria-pressed={!playing}
-        onClick={() => setPlaying((p) => !p)}
+        onClick={() => {
+          if (playing) setTilt(0, 0);
+          setPlaying(!playing);
+        }}
       >
         {playing ? "Pausar demonstração" : "Retomar demonstração"}
       </button>

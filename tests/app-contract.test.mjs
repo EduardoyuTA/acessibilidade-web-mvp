@@ -21,7 +21,8 @@ import {
   persistRecords,
   requestAnalysis,
   resolveEvaluationState,
-  validateTargetUrl
+  validateTargetUrl,
+  warmUpApi
 } from "../src/evaluation.mjs";
 import { AUDIENCES, FIX_GUIDES, guideFor } from "../src/fixGuides.mjs";
 
@@ -553,4 +554,36 @@ test("dark mode follows the system, can be chosen, and applies before first pain
   assert.match(css, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)/);
   assert.match(css, /:root\[data-theme="dark"\]\s*\{/);
   assert.match(app, /<ThemeToggle \/>/);
+});
+
+test("warms up the API through /health and retries while the server wakes", async () => {
+  const calls = [];
+  let attempt = 0;
+  const fetchImpl = async (url, options) => {
+    calls.push([url, options.method]);
+    attempt += 1;
+    if (attempt === 1) throw new TypeError("Failed to fetch");
+    if (attempt === 2) return { ok: false };
+    return { ok: true };
+  };
+  const ready = await warmUpApi("https://api.example.com/", fetchImpl, {
+    wait: async () => {}
+  });
+  assert.equal(ready, true);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[0], ["https://api.example.com/health", "GET"]);
+
+  const never = await warmUpApi("https://api.example.com", async () => ({ ok: false }), {
+    attempts: 2,
+    wait: async () => {}
+  });
+  assert.equal(never, false);
+  assert.equal(await warmUpApi("", fetchImpl), false);
+
+  const controller = new AbortController();
+  controller.abort();
+  assert.equal(
+    await warmUpApi("https://api.example.com", fetchImpl, { signal: controller.signal }),
+    false
+  );
 });

@@ -1,0 +1,187 @@
+/* ---------- Tela de espera da análise ---------- */
+
+.analysis-url {
+  overflow-wrap: anywhere;
+}
+
+.analysis-steps {
+  display: grid;
+  gap: 10px;
+  margin: 6px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.analysis-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color var(--base) ease, background-color var(--base) ease;
+}
+
+.analysis-step.is-active {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.analysis-step.is-pending {
+  color: var(--muted);
+}
+
+.analysis-step-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.analysis-step.is-active .analysis-step-mark {
+  border-color: transparent;
+  color: var(--blue);
+}
+
+.analysis-step.is-done .analysis-step-mark {
+  border: 0;
+  background: var(--green);
+  color: var(--on-accent);
+  animation: pop 300ms var(--ease) both;
+}
+
+.analysis-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid var(--track);
+  border-top-color: var(--blue);
+  animation: spin 900ms linear infinite;
+}
+
+.analysis-step-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.analysis-step-text small {
+  color: var(--ink-2);
+  animation: reveal var(--base) var(--ease) both;
+}
+
+/* Prévia do resultado: blocos que "respiram" enquanto a análise roda */
+.analysis-preview {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 20px;
+}
+
+.analysis-preview-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.skeleton-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.skeleton-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--surface) 70%, transparent) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+.skeleton-card:nth-child(3)::after {
+  animation-delay: 120ms;
+}
+
+.skeleton-card:nth-child(4)::after {
+  animation-delay: 240ms;
+}
+
+.skeleton-dot {
+  flex: none;
+  width: 12px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--track);
+}
+
+.skeleton-lines {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+}
+
+.skeleton-line {
+  display: block;
+  height: 10px;
+  width: 45%;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.skeleton-line.wide {
+  width: 75%;
+  background: var(--track-2);
+  height: 12px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-card::after {
+    display: none;
+  }
+
+  /* Sem giro: um anel parado continua indicando a etapa atual */
+  .analysis-spinner {
+    animation: none;
+    border-color: var(--blue);
+    border-style: dotted;
+  }
+}
+
+@media (max-width: 720px) {
+  /* No celular, uma prévia mais curta mantém "Cancelar análise" por perto */
+  .skeleton-card:nth-child(4) {
+    display: none;
+  }
+}

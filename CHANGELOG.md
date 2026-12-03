@@ -2,6 +2,7 @@
 
 ## Não lançado - correções, modularização e testes
 
+- Fluidez: o app acorda a API do Render (`/health`) assim que abre, então o tempo de "acordar" o servidor gratuito passa enquanto a pessoa lê a tela, e a análise começa mais rápido. A tela de análise ganhou etapas (conectar ao servidor, abrir a página e executar o axe-core, organizar os achados), explica quando o servidor está acordando e mostra uma prévia do resultado. A inclinação da demonstração das boas-vindas deixou de renderizar o componente a cada movimento do mouse; os avisos saem deslizando; a troca de tema faz uma transição cruzada da página; as perguntas da Ajuda abrem deslizando (navegadores com suporte) e as barras do relatório crescem por `transform`. Tudo continua desligado com "reduzir movimento"; axe-core sem violações na nova tela em 375 px e 1366 px, claro e escuro.
 - Adição do gráfico interativo de `% de acessibilidade` (SVG circular + barras de progresso de análise automática, conformidade manual e cobertura do checklist) na aba de Relatório.
 - Controles interativos na aba de Relatório (alternância de visão do gráfico, filtro por status e atualização rápida de itens da inspeção manual com recálculo em tempo real), no Checklist (barra de progresso ao vivo e filtro de pendentes/revisados), nos Resultados (expandir/recolher todos e copiar orientação) e no Histórico (atalho direto ao relatório com `%` e remoção de avaliação).
 - Correção do uso de `response.ok` na integração do front-end com a API real.

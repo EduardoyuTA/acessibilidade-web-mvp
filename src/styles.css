@@ -1588,6 +1588,7 @@ fieldset > label {
 .bar-fill {
   height: 100%;
   border-radius: 999px;
+  transform-origin: left center;
   transition: width 600ms var(--ease);
   animation: bar-grow 700ms var(--ease) both 250ms;
 }
@@ -1683,6 +1684,25 @@ fieldset > label {
   animation: reveal var(--base) var(--ease) both;
 }
 
+/* Abre e fecha as perguntas deslizando, nos navegadores que já animam altura
+   automática; nos demais, continua abrindo na hora. */
+@supports (interpolate-size: allow-keywords) {
+  .help details {
+    interpolate-size: allow-keywords;
+  }
+
+  .help details::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition: block-size var(--base) var(--ease),
+      content-visibility var(--base) allow-discrete;
+  }
+
+  .help details[open]::details-content {
+    block-size: auto;
+  }
+}
+
 /* ---------- Avisos ---------- */
 
 .toast-region {
@@ -1707,6 +1727,11 @@ fieldset > label {
   box-shadow: var(--shadow-lg);
   pointer-events: auto;
   animation: toast-in 260ms var(--ease) both;
+}
+
+.toast.is-leaving {
+  pointer-events: none;
+  animation: toast-out 200ms var(--ease) both;
 }
 
 .toast > .icon {
@@ -1810,9 +1835,18 @@ fieldset > label {
   }
 }
 
+/* Cresce com transform (feito pela placa de vídeo), sem recalcular o layout
+   a cada quadro. */
 @keyframes bar-grow {
   from {
-    width: 0;
+    transform: scaleX(0);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
   }
 }
 
@@ -2246,6 +2280,14 @@ fieldset > label {
     opacity: 1;
     transform: none;
   }
+}
+
+/* Troca de tema: a página inteira faz uma transição cruzada curta (onde o
+   navegador oferece View Transitions); o resto cai na transição do fundo. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: ease;
 }
 
 /* Troca de tema suave no fundo da página */
